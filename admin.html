@@ -87,12 +87,14 @@
             <button onclick="document.getElementById('importFile').click()" class="secondary" style="flex:1;">Import</button>
             <input type="file" id="importFile" accept=".json" style="display:none" onchange="importSales(this)">
           </div>
+          <label style="margin-top:0;">Custom Slip Text (bank account, etc.)</label>
+          <textarea id="customSlipText" rows="2" placeholder="Bank: BML&#10;Account: 123456" onchange="localStorage.setItem('customSlipText', this.value)"></textarea>
           <input id="saleSearch" placeholder="Search customer, phone, product..." oninput="renderSales()">
           <div style="display:flex;gap:8px;margin:10px 0;overflow-x:auto;">
             <button onclick="filterSales('all')" class="filter-btn active" data-filter="all">All</button>
-            <button onclick="filterSales('credit')" class="filter-btn" data-filter="credit">Credit</button>
-            <button onclick="filterSales('half')" class="filter-btn" data-filter="half">Half Pay</button>
-            <button onclick="filterSales('paid')" class="filter-btn" data-filter="paid">Paid</button>
+            <button onclick="filterSales('credit')" class="filter-btn" data-filter="credit">Waiting</button>
+            <button onclick="filterSales('half')" class="filter-btn" data-filter="half">Half</button>
+            <button onclick="filterSales('paid')" class="filter-btn" data-filter="paid">Received</button>
           </div>
           <div id="saleList"></div>
         </div>
@@ -161,12 +163,27 @@
 
     async function login() {
       const p = document.getElementById('password').value.trim();
+      const msg = document.getElementById('loginMsg');
+      if (!p) { msg.innerHTML = '<div style="color:#ef5350;">Enter password</div>'; return; }
+      msg.innerHTML = '<div style="color:#aaa;">Checking...</div>';
       try {
-        const r = await fetch(URL, {method:'POST', body: JSON.stringify({action:'auth', password:p})});
-        const d = await r.json();
-        if (d.status==='success') { pass=p; sessionStorage.setItem('adminPass',p); showPanel(); }
-        else document.getElementById('loginMsg').innerHTML='<div style="color:#ef5350;margin-top:8px;">Wrong password</div>';
-      } catch(e) { document.getElementById('loginMsg').innerHTML='<div style="color:#ef5350;">Connection failed</div>'; }
+        const r = await fetch(URL, {
+          method: 'POST',
+          body: JSON.stringify({action:'auth', password:p})
+        });
+        const text = await r.text();
+        let d;
+        try { d = JSON.parse(text); } catch { msg.innerHTML = '<div style="color:#ef5350;">Bad response from script</div>'; return; }
+        if (d.status === 'success') {
+          pass = p;
+          sessionStorage.setItem('adminPass', p);
+          showPanel();
+        } else {
+          msg.innerHTML = '<div style="color:#ef5350;">Wrong password</div>';
+        }
+      } catch(e) {
+        msg.innerHTML = '<div style="color:#ef5350;">Connection failed. Check internet or script URL.</div>';
+      }
     }
     function logout() { sessionStorage.removeItem('adminPass'); pass=''; showLogin(); }
     if (pass) showPanel();
@@ -425,6 +442,10 @@
           <div style="margin:6px 0;">${s.items}</div>
           <div>Total: ${s.total.toFixed(0)} • Paid: ${s.paid.toFixed(0)}</div>
           ${s.due>0?`<div class="actions"><button onclick="receivePay(${s.id})">Receive Pay</button><button style="background:#25D366" onclick="whatsapp(${s.id})">WhatsApp</button></div>`:''}
+          <div class="actions">
+            <button onclick="shareSlip(${s.id})" style="background:#00897b;">Share Slip</button>
+            <button onclick="downloadSlip(${s.id})" class="secondary">Download Slip</button>
+          </div>
           <button class="danger" style="margin-top:6px;" onclick="deleteSale(${s.id})">Delete</button>
         </div>`).join('') || '<p style="color:#889;padding:10px;">No sales</p>';
     }
@@ -438,7 +459,34 @@
       if (s.due===0) s.status='paid';
       saveSales();
     }
-    function whatsapp(id) {
+    function getSlipText(s) {
+      const status = s.status === 'paid' ? 'Payment Received' : s.status === 'half' ? 'Half Payment Received' : 'Waiting for Payment';
+      const custom = (document.getElementById('customSlipText')?.value || localStorage.getItem('customSlipText') || '').trim();
+      let text = `*Payment Slip*\n\nCustomer: ${s.name}\nPhone: ${s.phone || '-'}\nDate: ${s.date}\n\nItems:\n${s.items}\n\nTotal: ${s.total.toFixed(0)} MVR\nPaid: ${s.paid.toFixed(0)} MVR\nBalance Due: ${s.due.toFixed(0)} MVR\nStatus: ${status}`;
+      if (custom) text += `\n\n${custom}`;
+      text += `\n\nThank you.`;
+      return text;
+    }
+    function shareSlip(id) {
+      const s = sales.find(x => x.id === id);
+      if (!s) return;
+      const text = getSlipText(s);
+      const phone = (s.phone || '').replace(/\D/g, '');
+      const url = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank');
+    }
+    function downloadSlip(id) {
+      const s = sales.find(x => x.id === id);
+      if (!s) return;
+      const text = getSlipText(s);
+      const blob = new Blob([text], {type: 'text/plain'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'slip-' + s.name.replace(/\s+/g, '-') + '.txt';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 100);
+    }
       const s = sales.find(x=>x.id===id);
       if (!s) return;
       const phone = (s.phone||'').replace(/\D/g,'');
@@ -451,10 +499,28 @@
       saveSales();
     }
     function exportSales() {
+      if (!sales.length) return alert('No sales to export');
+      let text = 'SALES REPORT\n';
+      text += 'Generated: ' + new Date().toLocaleString() + '\n';
+      text += '================================\n\n';
+      sales.forEach((s, i) => {
+        const status = s.status === 'paid' ? 'Payment Received' : s.status === 'half' ? 'Half Payment Received' : 'Waiting for Payment';
+        text += (i+1) + '. ' + s.name + '\n';
+        text += '   Phone: ' + (s.phone || '-') + '\n';
+        text += '   Date: ' + s.date + '\n';
+        text += '   Items: ' + s.items + '\n';
+        text += '   Total: ' + s.total.toFixed(0) + ' MVR\n';
+        text += '   Paid: ' + s.paid.toFixed(0) + ' MVR\n';
+        text += '   Balance: ' + s.due.toFixed(0) + ' MVR\n';
+        text += '   Status: ' + status + '\n\n';
+      });
+      const blob = new Blob([text], {type: 'text/plain'});
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(sales,null,2)], {type:'application/json'}));
-      a.download = 'sales-'+new Date().toISOString().slice(0,10)+'.json';
+      a.href = URL.createObjectURL(blob);
+      a.download = 'sales-report-' + new Date().toISOString().slice(0,10) + '.txt';
+      document.body.appendChild(a);
       a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 100);
     }
     function importSales(input) {
       const file = input.files[0];
@@ -465,7 +531,9 @@
           const data = JSON.parse(e.target.result);
           if (!Array.isArray(data)) throw 0;
           if (confirm('Replace all sales with imported file?')) { sales = data; saveSales(); }
-        } catch { alert('Invalid file'); }
+        } catch {
+          alert('Import supports the original JSON backup. Text export is for reading and sharing only.');
+        }
         input.value = '';
       };
       reader.readAsText(file);
