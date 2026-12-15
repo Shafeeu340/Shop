@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0b0f19; color: #e8eaed; padding-bottom: 70px; }
+    header { background: #0d1526; padding: 14px; text-align: center; border-bottom: 1px solid #1e2a44; }
+    .container { padding: 12px; max-width: 520px; margin: 0 auto; }
+    .card { background: #121826; padding: 16px; border-radius: 16px; margin-bottom: 12px; border: 1px solid #1e2a44; }
+    input, textarea, select, button {
+      width: 100%; padding: 12px; margin: 6px 0; border: 1px solid #2a3654;
+      border-radius: 12px; background: #0f1626; color: #fff; font-size: 0.95rem;
+    }
+    button { background: #1e88e5; border: none; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #2a3654; }
+    button.danger { background: #d32f2f; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; }
+    .tabs button { background: #1a2338; border-radius: 10px; padding: 10px 12px; font-size: 0.85rem; white-space: nowrap; }
+    .tabs button.active { background: #1e88e5; }
+    .hidden { display: none; }
+    .summary { display: flex; gap: 8px; margin: 12px 0; }
+    .summary div { flex: 1; background: rgba(255,255,255,0.08); padding: 12px; border-radius: 12px; text-align: center; }
+    .summary .label { font-size: 0.68rem; opacity: 0.7; }
+    .summary .value { font-size: 1.15rem; font-weight: 700; margin-top: 4px; }
+    .item { background: #151c2e; border-radius: 14px; padding: 14px; margin-bottom: 10px; }
+    .actions { display: flex; gap: 8px; margin-top: 10px; }
+    .actions button { flex: 1; padding: 10px; font-size: 0.85rem; }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; background: #0d1526; display: flex; padding: 8px 0 10px; border-top: 1px solid #1e2a44; }
+    .bottom-nav a { flex: 1; text-align: center; color: #8899b8; text-decoration: none; font-size: 0.7rem; }
+    .bottom-nav a.active { color: #1e88e5; }
+    .fab { position: fixed; bottom: 80px; right: 16px; width: 56px; height: 56px; border-radius: 50%; background: #1e88e5; font-size: 28px; box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
+    .filter-btn { width: auto !important; padding: 6px 14px !important; border-radius: 20px !important; font-size: 0.8rem !important; background: #1a2338 !important; }
+    .filter-btn.active { background: #1e88e5 !important; }
+  </style>
+</head>
+<body>
+  <header><h1>Admin</h1></header>
+  <div class="container">
+    <div id="login" class="card">
+      <h2 style="text-align:center;margin-bottom:12px;">Login</h2>
+      <input type="password" id="password" placeholder="Password">
+      <button onclick="login()">Login</button>
+      <div id="loginMsg"></div>
+    </div>
+    <div id="panel" class="hidden">
+      <div class="tabs">
+        <button id="tabProducts" class="active" onclick="showTab('products')">Products</button>
+        <button id="tabSales" onclick="showTab('sales')">Sales</button>
+        <button id="tabCustomers" onclick="showTab('customers')">Customers</button>
+        <button id="tabSuggestions" onclick="showTab('suggestions')">Suggestions</button>
+      </div>
+
+      <div id="productsTab">
+        <div class="card">
+          <h3 id="formTitle">Add Product</h3>
+          <input type="hidden" id="editRow">
+          <label>Select Suggestion</label>
+          <select id="suggestionSelect" onchange="applySuggestion()"><option value="">-- Choose --</option></select>
+          <label>Name</label><input id="name">
+          <label>Price (MVR)</label><input id="price">
+          <label>Stock</label><input id="stock">
+          <label>Description</label><textarea id="description" rows="2"></textarea>
+          <label>Image URL</label><input id="image">
+          <button onclick="saveProduct()" id="saveBtn">Add Product</button>
+          <button onclick="cancelEdit()" class="secondary hidden" id="cancelBtn">Cancel</button>
+          <div id="msg"></div>
+        </div>
+        <div class="card"><h3>Products</h3><div id="productList"></div></div>
+      </div>
+
+      <div id="salesTab" class="hidden">
+        <div style="background:linear-gradient(135deg,#0d47a1,#1976d2); padding:16px; border-radius:16px; margin-bottom:12px;">
+          <h2>Sales & Credit Ledger</h2>
+          <div id="saleCount" style="opacity:0.8;font-size:0.85rem;">0 Sales</div>
+          <div class="summary">
+            <div><div class="label">TOTAL SALES</div><div class="value" id="sumTotal">0</div></div>
+            <div><div class="label">COLLECTED</div><div class="value" id="sumPaid" style="color:#a5d6a7;">0</div></div>
+            <div><div class="label">CREDIT DUE</div><div class="value" id="sumDue" style="color:#ef9a9a;">0</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <button onclick="exportSales()" class="secondary" style="flex:1;">Export</button>
+            <button onclick="document.getElementById('importFile').click()" class="secondary" style="flex:1;">Import</button>
+            <input type="file" id="importFile" accept=".json" style="display:none" onchange="importSales(this)">
+          </div>
+          <input id="saleSearch" placeholder="Search customer, phone, product..." oninput="renderSales()">
+          <div style="display:flex;gap:8px;margin:10px 0;overflow-x:auto;">
+            <button onclick="filterSales('all')" class="filter-btn active" data-filter="all">All</button>
+            <button onclick="filterSales('credit')" class="filter-btn" data-filter="credit">Credit</button>
+            <button onclick="filterSales('half')" class="filter-btn" data-filter="half">Half Pay</button>
+            <button onclick="filterSales('paid')" class="filter-btn" data-filter="paid">Paid</button>
+          </div>
+          <div id="saleList"></div>
+        </div>
+        <button class="fab" onclick="openSaleForm()">+</button>
+        <div id="saleForm" class="hidden card">
+          <h3>Record New Sale</h3>
+          <label>Customer Name</label><input id="cName" placeholder="Full Name">
+          <label>Phone</label><input id="cPhone" placeholder="e.g. 7771234">
+          <div id="saleItems"></div>
+          <button type="button" onclick="addSaleItem()" class="secondary">+ Add Product</button>
+          <label>Payment Status</label>
+          <select id="cStatus" onchange="calcBalance()">
+            <option value="paid">Cash / Paid</option>
+            <option value="credit">Credit (Not Paid)</option>
+            <option value="half">Half Pay</option>
+          </select>
+          <label>Paid Now</label><input id="cPaid" type="number" oninput="calcBalance()">
+          <label>Total</label><input id="cTotal" readonly style="background:#1a2338;">
+          <label>Balance Due</label><input id="cDue" readonly style="background:#1a2338;">
+          <button onclick="saveSale()">Save Sale Record</button>
+          <button onclick="closeSaleForm()" class="secondary">Cancel</button>
+        </div>
+      </div>
+
+      <div id="customersTab" class="hidden">
+        <div class="card">
+          <h3>Customers</h3>
+          <input id="custSearch" placeholder="Search name or phone..." oninput="renderCustomers()">
+          <div id="customerList"></div>
+        </div>
+      </div>
+
+      <div id="suggestionsTab" class="hidden">
+        <div class="card">
+          <h3 id="sFormTitle">Add Suggestion</h3>
+          <input type="hidden" id="sEditRow">
+          <label>Title</label><input id="sTitle">
+          <label>Name</label><input id="sName">
+          <label>Price</label><input id="sPrice">
+          <label>Stock</label><input id="sStock">
+          <label>Description</label><textarea id="sDesc" rows="2"></textarea>
+          <label>Image URL</label><input id="sImage">
+          <button onclick="saveSuggestion()" id="sSaveBtn">Save Suggestion</button>
+          <button onclick="cancelSEdit()" class="secondary hidden" id="sCancelBtn">Cancel</button>
+          <div id="sMsg"></div>
+        </div>
+        <div class="card"><h3>Saved Suggestions</h3><div id="suggestionList"></div></div>
+      </div>
+      <button onclick="logout()" class="secondary">Logout</button>
+    </div>
+  </div>
+  <nav class="bottom-nav">
+    <a href="index.html"><span style="font-size:1.3rem;display:block;">🏠</span>Shop</a>
+    <a href="admin.html" class="active"><span style="font-size:1.3rem;display:block;">⚙️</span>Admin</a>
+  </nav>
+  <script>
+    const URL = 'https://script.google.com/macros/s/AKfycbwaO21tCFVetEJgsFyzm3Tcp_Z3lrNUPBfWa9tSxZZO9HKU_crrfPJaGdsS71r7sARJ/exec';
+    let pass = sessionStorage.getItem('adminPass') || '';
+    let products = [], suggestions = [];
+    let sales = JSON.parse(localStorage.getItem('shop_sales') || '[]');
+    let currentFilter = 'all';
+    let saleItemCount = 0;
+
+    function showPanel() { document.getElementById('login').classList.add('hidden'); document.getElementById('panel').classList.remove('hidden'); loadAll(); }
+    function showLogin() { document.getElementById('login').classList.remove('hidden'); document.getElementById('panel').classList.add('hidden'); }
+
+    async function login() {
+      const p = document.getElementById('password').value.trim();
+      try {
+        const r = await fetch(URL, {method:'POST', body: JSON.stringify({action:'auth', password:p})});
+        const d = await r.json();
+        if (d.status==='success') { pass=p; sessionStorage.setItem('adminPass',p); showPanel(); }
+        else document.getElementById('loginMsg').innerHTML='<div style="color:#ef5350;margin-top:8px;">Wrong password</div>';
+      } catch(e) { document.getElementById('loginMsg').innerHTML='<div style="color:#ef5350;">Connection failed</div>'; }
+    }
+    function logout() { sessionStorage.removeItem('adminPass'); pass=''; showLogin(); }
+    if (pass) showPanel();
+
+    function showTab(t) {
+      ['products','sales','customers','suggestions'].forEach(x => {
+        document.getElementById(x+'Tab').classList.toggle('hidden', t!==x);
+        document.getElementById('tab'+x.charAt(0).toUpperCase()+x.slice(1)).classList.toggle('active', t===x);
+      });
+      if (t==='sales') renderSales();
+      if (t==='customers') renderCustomers();
+    }
+
+    async function loadAll() { await loadProducts(); await loadSuggestions(); }
+
+    async function loadProducts() {
+      const r = await fetch(URL, {method:'POST', body: JSON.stringify({action:'list', password:pass})});
+      const d = await r.json();
+      if (d.status==='success') { products = d.products||[]; renderProducts(); }
+    }
+    async function loadSuggestions() {
+      const r = await fetch(URL, {method:'POST', body: JSON.stringify({action:'listSuggestions', password:pass})});
+      const d = await r.json();
+      if (d.status==='success') { suggestions = d.suggestions||[]; renderSuggestions(); fillSelect(); }
+    }
+
+    function renderProducts() {
+      document.getElementById('productList').innerHTML = products.map((p,i)=>`
+        <div class="item">
+          <strong>${p.name}</strong> — ${p.price} MVR
+          <div style="color:${parseInt(p.stock||0)>0?'#4caf50':'#ef5350'}">Stock: ${p.stock||0}</div>
+          <div class="actions">
+            <button onclick="changeStock(${i},-1)">−</button>
+            <button onclick="changeStock(${i},1)">+</button>
+            <button onclick="editProduct(${i})">Edit</button>
+            <button class="danger" onclick="deleteProduct(${i})">Delete</button>
+          </div>
+        </div>`).join('') || '<p style="color:#889">No products</p>';
+    }
+
+    async function changeStock(i, d) {
+      const p = products[i];
+      const newStock = Math.max(0, (parseInt(p.stock)||0) + d);
+      p.stock = newStock;
+      renderProducts();
+      await fetch(URL, {method:'POST', body: JSON.stringify({action:'update', password:pass, row:p.row, name:p.name, price:p.price, stock:newStock, description:p.description||'', image:p.image||''})});
+    }
+
+    function editProduct(i) {
+      const p = products[i];
+      document.getElementById('editRow').value = p.row;
+      document.getElementById('name').value = p.name;
+      document.getElementById('price').value = p.price;
+      document.getElementById('stock').value = p.stock;
+      document.getElementById('description').value = p.description||'';
+      document.getElementById('image').value = p.image||'';
+      document.getElementById('formTitle').textContent = 'Edit Product';
+      document.getElementById('saveBtn').textContent = 'Update';
+      document.getElementById('cancelBtn').classList.remove('hidden');
+    }
+    function cancelEdit() {
+      document.getElementById('editRow').value = '';
+      ['name','price','stock','description','image'].forEach(id => document.getElementById(id).value='');
+      document.getElementById('formTitle').textContent = 'Add Product';
+      document.getElementById('saveBtn').textContent = 'Add Product';
+      document.getElementById('cancelBtn').classList.add('hidden');
+    }
+    async function saveProduct() {
+      const data = {
+        action: document.getElementById('editRow').value ? 'update' : 'add',
+        password: pass,
+        row: document.getElementById('editRow').value || undefined,
+        name: document.getElementById('name').value,
+        price: document.getElementById('price').value,
+        stock: document.getElementById('stock').value,
+        description: document.getElementById('description').value,
+        image: document.getElementById('image').value
+      };
+      const r = await fetch(URL, {method:'POST', body: JSON.stringify(data)});
+      const d = await r.json();
+      if (d.status==='success') { cancelEdit(); loadProducts(); document.getElementById('msg').innerHTML='<div style="color:#4caf50">Saved</div>'; }
+    }
+    async function deleteProduct(i) {
+      if (!confirm('Delete?')) return;
+      await fetch(URL, {method:'POST', body: JSON.stringify({action:'delete', password:pass, row:products[i].row})});
+      loadProducts();
+    }
+
+    function renderSuggestions() {
+      document.getElementById('suggestionList').innerHTML = suggestions.map((s,i)=>`
+        <div class="item">
+          <strong>${s.title||s.name}</strong>
+          <div class="actions">
+            <button onclick="editSuggestion(${i})">Edit</button>
+            <button class="danger" onclick="deleteSuggestion(${i})">Delete</button>
+          </div>
+        </div>`).join('');
+    }
+    function fillSelect() {
+      const sel = document.getElementById('suggestionSelect');
+      sel.innerHTML = '<option value="">-- Choose --</option>' + suggestions.map((s,i)=>`<option value="${i}">${s.title||s.name}</option>`).join('');
+    }
+    function applySuggestion() {
+      const i = document.getElementById('suggestionSelect').value;
+      if (i==='') return;
+      const s = suggestions[i];
+      document.getElementById('name').value = s.name||'';
+      document.getElementById('price').value = s.price||'';
+      document.getElementById('stock').value = s.stock||'';
+      document.getElementById('description').value = s.description||'';
+      document.getElementById('image').value = s.image||'';
+    }
+    function editSuggestion(i) {
+      const s = suggestions[i];
+      document.getElementById('sEditRow').value = s.row;
+      document.getElementById('sTitle').value = s.title||'';
+      document.getElementById('sName').value = s.name||'';
+      document.getElementById('sPrice').value = s.price||'';
+      document.getElementById('sStock').value = s.stock||'';
+      document.getElementById('sDesc').value = s.description||'';
+      document.getElementById('sImage').value = s.image||'';
+      document.getElementById('sFormTitle').textContent = 'Edit Suggestion';
+      document.getElementById('sSaveBtn').textContent = 'Update';
+      document.getElementById('sCancelBtn').classList.remove('hidden');
+    }
+    function cancelSEdit() {
+      document.getElementById('sEditRow').value='';
+      ['sTitle','sName','sPrice','sStock','sDesc','sImage'].forEach(id=>document.getElementById(id).value='');
+      document.getElementById('sFormTitle').textContent='Add Suggestion';
+      document.getElementById('sSaveBtn').textContent='Save Suggestion';
+      document.getElementById('sCancelBtn').classList.add('hidden');
+    }
+    async function saveSuggestion() {
+      const data = {
+        action: document.getElementById('sEditRow').value ? 'updateSuggestion' : 'addSuggestion',
+        password: pass,
+        row: document.getElementById('sEditRow').value || undefined,
+        title: document.getElementById('sTitle').value,
+        name: document.getElementById('sName').value,
+        price: document.getElementById('sPrice').value,
+        stock: document.getElementById('sStock').value,
+        description: document.getElementById('sDesc').value,
+        image: document.getElementById('sImage').value
+      };
+      const r = await fetch(URL, {method:'POST', body: JSON.stringify(data)});
+      const d = await r.json();
+      if (d.status==='success') { cancelSEdit(); loadSuggestions(); }
+    }
+    async function deleteSuggestion(i) {
+      if (!confirm('Delete?')) return;
+      await fetch(URL, {method:'POST', body: JSON.stringify({action:'deleteSuggestion', password:pass, row:suggestions[i].row})});
+      loadSuggestions();
+    }
+
+    // ===== SALES =====
+    function saveSales() { localStorage.setItem('shop_sales', JSON.stringify(sales)); renderSales(); }
+
+    function openSaleForm() {
+      document.getElementById('saleForm').classList.remove('hidden');
+      document.getElementById('saleItems').innerHTML = '';
+      saleItemCount = 0;
+      addSaleItem();
+    }
+    function closeSaleForm() {
+      document.getElementById('saleForm').classList.add('hidden');
+      ['cName','cPhone','cPaid'].forEach(id=>document.getElementById(id).value='');
+      document.getElementById('cTotal').value='';
+      document.getElementById('cDue').value='';
+    }
+    function addSaleItem() {
+      const id = saleItemCount++;
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.innerHTML = `
+        <select onchange="updateSaleTotal()" id="prod${id}">
+          <option value="">-- Select Product --</option>
+          ${products.map((p,i)=>`<option value="${i}" data-price="${p.price||0}">${p.name} (${p.stock||0})</option>`).join('')}
+        </select>
+        <input type="number" id="qty${id}" value="1" min="1" oninput="updateSaleTotal()" style="width:80px;">
+        <button type="button" onclick="this.parentElement.remove();updateSaleTotal();" class="danger">Remove</button>
+      `;
+      document.getElementById('saleItems').appendChild(div);
+    }
+    function updateSaleTotal() {
+      let total = 0;
+      document.querySelectorAll('#saleItems .item').forEach(item => {
+        const sel = item.querySelector('select');
+        const qty = parseInt(item.querySelector('input').value)||0;
+        if (sel.value!=='') total += (parseFloat(sel.options[sel.selectedIndex].dataset.price)||0) * qty;
+      });
+      document.getElementById('cTotal').value = total.toFixed(2);
+      calcBalance();
+    }
+    function calcBalance() {
+      const total = parseFloat(document.getElementById('cTotal').value)||0;
+      const status = document.getElementById('cStatus').value;
+      let paid = parseFloat(document.getElementById('cPaid').value)||0;
+      if (status==='paid') paid = total;
+      if (status==='credit') paid = 0;
+      document.getElementById('cPaid').value = paid;
+      document.getElementById('cDue').value = (total - paid).toFixed(2);
+    }
+    function saveSale() {
+      const name = document.getElementById('cName').value.trim();
+      if (!name) return alert('Name required');
+      const items = [];
+      let total = 0;
+      document.querySelectorAll('#saleItems .item').forEach(item => {
+        const sel = item.querySelector('select');
+        const qty = parseInt(item.querySelector('input').value)||0;
+        if (sel.value!=='' && qty>0) {
+          const p = products[parseInt(sel.value)];
+          const price = parseFloat(p.price)||0;
+          items.push({name:p.name, qty, price});
+          total += price * qty;
+          const newStock = Math.max(0, (parseInt(p.stock)||0) - qty);
+          p.stock = newStock;
+          fetch(URL, {method:'POST', body: JSON.stringify({action:'update', password:pass, row:p.row, name:p.name, price:p.price, stock:newStock, description:p.description||'', image:p.image||''})}).catch(()=>{});
+        }
+      });
+      if (!items.length) return alert('Add a product');
+      sales.unshift({
+        id: Date.now(), name, phone: document.getElementById('cPhone').value.trim(),
+        items: items.map(i=>`${i.qty}x ${i.name}`).join(', '),
+        total, paid: parseFloat(document.getElementById('cPaid').value)||0,
+        due: parseFloat(document.getElementById('cDue').value)||0,
+        status: document.getElementById('cStatus').value,
+        date: new Date().toLocaleDateString()
+      });
+      saveSales();
+      renderProducts();
+      closeSaleForm();
+    }
+    function filterSales(f) {
+      currentFilter = f;
+      document.querySelectorAll('.filter-btn').forEach(b=>b.classList.toggle('active', b.dataset.filter===f));
+      renderSales();
+    }
+    function renderSales() {
+      const q = (document.getElementById('saleSearch')?.value||'').toLowerCase();
+      let list = sales.filter(s => s.name.toLowerCase().includes(q) || (s.phone||'').includes(q) || s.items.toLowerCase().includes(q));
+      if (currentFilter!=='all') list = list.filter(s=>s.status===currentFilter);
+      let t=0,p=0,d=0;
+      sales.forEach(s=>{t+=s.total; p+=s.paid; d+=s.due;});
+      document.getElementById('sumTotal').textContent = t.toFixed(0);
+      document.getElementById('sumPaid').textContent = p.toFixed(0);
+      document.getElementById('sumDue').textContent = d.toFixed(0);
+      document.getElementById('saleCount').textContent = sales.length + ' Sales';
+      document.getElementById('saleList').innerHTML = list.map(s=>`
+        <div class="item">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>${s.name}</strong>
+            <span style="color:${s.due>0?'#ef5350':'#4caf50'}">${s.due>0?'Due: '+s.due.toFixed(0):'Paid'}</span>
+          </div>
+          <div style="font-size:0.8rem;color:#889;">${s.phone||''} • ${s.date}</div>
+          <div style="margin:6px 0;">${s.items}</div>
+          <div>Total: ${s.total.toFixed(0)} • Paid: ${s.paid.toFixed(0)}</div>
+          ${s.due>0?`<div class="actions"><button onclick="receivePay(${s.id})">Receive Pay</button><button style="background:#25D366" onclick="whatsapp(${s.id})">WhatsApp</button></div>`:''}
+          <button class="danger" style="margin-top:6px;" onclick="deleteSale(${s.id})">Delete</button>
+        </div>`).join('') || '<p style="color:#889;padding:10px;">No sales</p>';
+    }
+    function receivePay(id) {
+      const s = sales.find(x=>x.id===id);
+      if (!s) return;
+      const amt = parseFloat(prompt('Amount received:', s.due));
+      if (isNaN(amt)||amt<=0) return;
+      s.paid += amt;
+      s.due = Math.max(0, s.total - s.paid);
+      if (s.due===0) s.status='paid';
+      saveSales();
+    }
+    function whatsapp(id) {
+      const s = sales.find(x=>x.id===id);
+      if (!s) return;
+      const phone = (s.phone||'').replace(/\D/g,'');
+      const msg = encodeURIComponent(`Hi ${s.name}, balance due is ${s.due.toFixed(0)} MVR for: ${s.items}`);
+      window.open(`https://wa.me/${phone}?text=${msg}`);
+    }
+    function deleteSale(id) {
+      if (!confirm('Delete sale?')) return;
+      sales = sales.filter(s=>s.id!==id);
+      saveSales();
+    }
+    function exportSales() {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(sales,null,2)], {type:'application/json'}));
+      a.download = 'sales-'+new Date().toISOString().slice(0,10)+'.json';
+      a.click();
+    }
+    function importSales(input) {
+      const file = input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data)) throw 0;
+          if (confirm('Replace all sales with imported file?')) { sales = data; saveSales(); }
+        } catch { alert('Invalid file'); }
+        input.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function renderCustomers() {
+      const q = (document.getElementById('custSearch')?.value||'').toLowerCase();
+      const map = {};
+      sales.forEach(s => {
+        const key = s.phone || s.name;
+        if (!map[key]) map[key] = {name:s.name, phone:s.phone, orders:0, due:0};
+        map[key].orders++;
+        map[key].due += s.due||0;
+      });
+      const list = Object.values(map).filter(c=>c.name.toLowerCase().includes(q)||(c.phone||'').includes(q)).sort((a,b)=>b.due-a.due);
+      document.getElementById('customerList').innerHTML = list.map(c=>`
+        <div class="item" style="display:flex;align-items:center;">
+          <div style="width:42px;height:42px;border-radius:50%;background:#1e88e5;display:flex;align-items:center;justify-content:center;font-weight:700;margin-right:12px;">
+            ${c.name.substring(0,2).toUpperCase()}
+          </div>
+          <div style="flex:1;">
+            <strong>${c.name}</strong>
+            <div style="font-size:0.8rem;color:#889;">${c.phone||''} • ${c.orders} order(s)</div>
+          </div>
+          <div style="font-weight:700;color:${c.due>0?'#ef5350':'#4caf50'}">${c.due.toFixed(0)}</div>
+        </div>`).join('') || '<p style="color:#889">No customers</p>';
+    }
+  </script>
+</body>
+</html>
