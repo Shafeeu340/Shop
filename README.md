@@ -1,4 +1,6 @@
-# My Shop PWA — Full Admin Control (Blank Sheet Supported)
+# Nano Flavor Shop PWA
+
+**Live site:** https://nanoflavor.github.io/nano/
 
 You can start with a **completely blank Google Sheet**.  
 From the admin panel you can **Add, Edit, and Delete** products. Everything is saved to the sheet.
@@ -16,7 +18,7 @@ From the admin panel you can **Add, Edit, and Delete** products. Everything is s
 2. Delete everything and paste this code:
 
 ```javascript
-const ADMIN_PASSWORD = 'Ziyan123'; // Your password
+const ADMIN_PASSWORD = 'YOUR_PASSWORD_HERE'; // Change this
 
 function doPost(e) {
   try {
