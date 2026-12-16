@@ -44,7 +44,7 @@
       <input type="password" id="password" placeholder="Password">
       <button id="loginBtn">Login</button>
       <div id="loginMsg"></div>
-      <div style="font-size:0.7rem;color:#666;margin-top:6px;">v14</div>
+      <div style="font-size:0.7rem;color:#666;margin-top:6px;">v15</div>
     </div>
     <div id="panel" class="hidden">
       <div class="tabs">
@@ -578,17 +578,6 @@
       };
       reader.onerror = () => { input.value = ''; alert('Could not read the file.'); };
       reader.readAsText(file);
-    }
-      const s = sales.find(x => x.id === id);
-      if (!s) return;
-      const text = getSlipText(s);
-      const blob = new Blob([text], {type: 'text/plain'});
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'slip-' + s.name.replace(/\s+/g, '-') + '.txt';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 100);
     }
 
     function whatsapp(id) {
