@@ -1,6 +1,6 @@
 # Nano Flavor Shop PWA
 
-**Live site:** https://nanoflavor.github.io/nano/
+**Live site:** https://shafeeu340.github.io/Shop/
 
 You can start with a **completely blank Google Sheet**.  
 From the admin panel you can **Add, Edit, and Delete** products. Everything is saved to the sheet.
