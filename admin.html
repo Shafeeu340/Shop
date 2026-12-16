@@ -44,7 +44,7 @@
       <input type="password" id="password" placeholder="Password">
       <button id="loginBtn">Login</button>
       <div id="loginMsg"></div>
-      <div style="font-size:0.7rem;color:#666;margin-top:6px;">v12</div>
+      <div style="font-size:0.7rem;color:#666;margin-top:6px;">v13</div>
     </div>
     <div id="panel" class="hidden">
       <div class="tabs">
@@ -163,12 +163,8 @@
     function showLogin() { document.getElementById('login').classList.remove('hidden'); document.getElementById('panel').classList.add('hidden'); }
 
     document.getElementById('loginBtn').onclick = function() {
-      document.getElementById('loginMsg').innerHTML = '<div style="color:#aaa;">Button clicked</div>';
       login();
     };
-      document.getElementById('loginMsg').innerHTML = '<div style="color:#aaa;">Button clicked</div>';
-      login();
-    }
     async function login() {
       const p = document.getElementById('password').value.trim();
       const msg = document.getElementById('loginMsg');
@@ -505,6 +501,8 @@
       a.click();
       setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 100);
     }
+
+    function whatsapp(id) {
       const s = sales.find(x=>x.id===id);
       if (!s) return;
       const phone = (s.phone||'').replace(/\D/g,'');
