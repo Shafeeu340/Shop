@@ -153,6 +153,8 @@
     });
     const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1SyMNzDu41pNef-avAGEFCXz5YA_r96VB0u2L3GhHmSw/gviz/tq?tqx=out:csv&sheet=Products';
 
+    let contacts = JSON.parse(localStorage.getItem('shop_contacts') || '[]');
+
     function openSettings() {
       renderNumbers();
       document.getElementById('settingsModal').classList.add('show');
