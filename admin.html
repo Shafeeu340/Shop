@@ -44,7 +44,7 @@
       <input type="password" id="password" placeholder="Password">
       <button id="loginBtn">Login</button>
       <div id="loginMsg"></div>
-      <div style="font-size:0.7rem;color:#666;margin-top:6px;">v13</div>
+      <div style="font-size:0.7rem;color:#666;margin-top:6px;">v14</div>
     </div>
     <div id="panel" class="hidden">
       <div class="tabs">
@@ -152,7 +152,7 @@
     <a href="admin.html" class="active"><span style="font-size:1.3rem;display:block;">⚙️</span>Admin</a>
   </nav>
   <script>
-    const URL = 'https://script.google.com/macros/s/AKfycbwaO21tCFVetEJgsFyzm3Tcp_Z3lrNUPBfWa9tSxZZO9HKU_crrfPJaGdsS71r7sARJ/exec';
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwaO21tCFVetEJgsFyzm3Tcp_Z3lrNUPBfWa9tSxZZO9HKU_crrfPJaGdsS71r7sARJ/exec';
     let pass = sessionStorage.getItem('adminPass') || '';
     let products = [], suggestions = [];
     let sales = JSON.parse(localStorage.getItem('shop_sales') || '[]');
@@ -172,7 +172,7 @@
       msg.innerHTML = '<div style="color:#aaa;">Checking...</div>';
 
       try {
-        const response = await fetch(URL, {
+        const response = await fetch(API_URL, {
           method: 'POST',
           mode: 'cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -214,12 +214,12 @@
     async function loadAll() { await loadProducts(); await loadSuggestions(); }
 
     async function loadProducts() {
-      const r = await fetch(URL, {method:'POST', body: JSON.stringify({action:'list', password:pass})});
+      const r = await fetch(API_URL, {method:'POST', body: JSON.stringify({action:'list', password:pass})});
       const d = await r.json();
       if (d.status==='success') { products = d.products||[]; renderProducts(); }
     }
     async function loadSuggestions() {
-      const r = await fetch(URL, {method:'POST', body: JSON.stringify({action:'listSuggestions', password:pass})});
+      const r = await fetch(API_URL, {method:'POST', body: JSON.stringify({action:'listSuggestions', password:pass})});
       const d = await r.json();
       if (d.status==='success') { suggestions = d.suggestions||[]; renderSuggestions(); fillSelect(); }
     }
@@ -243,7 +243,7 @@
       const newStock = Math.max(0, (parseInt(p.stock)||0) + d);
       p.stock = newStock;
       renderProducts();
-      await fetch(URL, {method:'POST', body: JSON.stringify({action:'update', password:pass, row:p.row, name:p.name, price:p.price, stock:newStock, description:p.description||'', image:p.image||''})});
+      await fetch(API_URL, {method:'POST', body: JSON.stringify({action:'update', password:pass, row:p.row, name:p.name, price:p.price, stock:newStock, description:p.description||'', image:p.image||''})});
     }
 
     function editProduct(i) {
@@ -276,13 +276,13 @@
         description: document.getElementById('description').value,
         image: document.getElementById('image').value
       };
-      const r = await fetch(URL, {method:'POST', body: JSON.stringify(data)});
+      const r = await fetch(API_URL, {method:'POST', body: JSON.stringify(data)});
       const d = await r.json();
       if (d.status==='success') { cancelEdit(); loadProducts(); document.getElementById('msg').innerHTML='<div style="color:#4caf50">Saved</div>'; }
     }
     async function deleteProduct(i) {
       if (!confirm('Delete?')) return;
-      await fetch(URL, {method:'POST', body: JSON.stringify({action:'delete', password:pass, row:products[i].row})});
+      await fetch(API_URL, {method:'POST', body: JSON.stringify({action:'delete', password:pass, row:products[i].row})});
       loadProducts();
     }
 
@@ -342,13 +342,13 @@
         description: document.getElementById('sDesc').value,
         image: document.getElementById('sImage').value
       };
-      const r = await fetch(URL, {method:'POST', body: JSON.stringify(data)});
+      const r = await fetch(API_URL, {method:'POST', body: JSON.stringify(data)});
       const d = await r.json();
       if (d.status==='success') { cancelSEdit(); loadSuggestions(); }
     }
     async function deleteSuggestion(i) {
       if (!confirm('Delete?')) return;
-      await fetch(URL, {method:'POST', body: JSON.stringify({action:'deleteSuggestion', password:pass, row:suggestions[i].row})});
+      await fetch(API_URL, {method:'POST', body: JSON.stringify({action:'deleteSuggestion', password:pass, row:suggestions[i].row})});
       loadSuggestions();
     }
 
@@ -415,7 +415,7 @@
           total += price * qty;
           const newStock = Math.max(0, (parseInt(p.stock)||0) - qty);
           p.stock = newStock;
-          fetch(URL, {method:'POST', body: JSON.stringify({action:'update', password:pass, row:p.row, name:p.name, price:p.price, stock:newStock, description:p.description||'', image:p.image||''})}).catch(()=>{});
+          fetch(API_URL, {method:'POST', body: JSON.stringify({action:'update', password:pass, row:p.row, name:p.name, price:p.price, stock:newStock, description:p.description||'', image:p.image||''})}).catch(()=>{});
         }
       });
       if (!items.length) return alert('Add a product');
@@ -489,7 +489,96 @@
       const url = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`;
       window.open(url, '_blank');
     }
+    function downloadBlob(filename, content, mime) {
+      try {
+        const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          document.body.removeChild(a);
+          window.URL.revokeObjectURL(url);
+        }, 5000);
+        return true;
+      } catch (err) {
+        alert('Download failed: ' + err.message);
+        return false;
+      }
+    }
+    function safeName(s) {
+      return String(s || 'customer').replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '') || 'customer';
+    }
     function downloadSlip(id) {
+      const s = sales.find(x => x.id === id);
+      if (!s) return;
+      downloadBlob('slip-' + safeName(s.name) + '.txt', getSlipText(s), 'text/plain;charset=utf-8');
+    }
+    function exportSales() {
+      if (!sales.length) return alert('No sales to export');
+      const backup = {
+        app: 'my-shop',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        sales: sales
+      };
+      downloadBlob('sales-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(backup, null, 2), 'application/json');
+    }
+    function exportSalesReport() {
+      if (!sales.length) return alert('No sales to export');
+      let text = 'SALES REPORT\nGenerated: ' + new Date().toLocaleString() + '\n================================\n\n';
+      sales.forEach((s, i) => {
+        const status = s.status === 'paid' ? 'Payment Received' : s.status === 'half' ? 'Half Payment Received' : 'Waiting for Payment';
+        text += (i + 1) + '. ' + s.name + '\n'
+              + '   Phone: ' + (s.phone || '-') + '\n'
+              + '   Date: ' + s.date + '\n'
+              + '   Items: ' + s.items + '\n'
+              + '   Total: ' + s.total.toFixed(0) + ' MVR\n'
+              + '   Paid: ' + s.paid.toFixed(0) + ' MVR\n'
+              + '   Balance: ' + s.due.toFixed(0) + ' MVR\n'
+              + '   Status: ' + status + '\n\n';
+      });
+      downloadBlob('sales-report-' + new Date().toISOString().slice(0, 10) + '.txt', text, 'text/plain;charset=utf-8');
+    }
+    function importSales(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        input.value = '';
+        let raw;
+        try {
+          const parsed = JSON.parse(e.target.result);
+          raw = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.sales) ? parsed.sales : null);
+          if (!raw) throw new Error('Not a sales backup file.');
+        } catch (err) {
+          alert('Could not import: ' + err.message + '\n\nPlease choose a .json file made with Export Backup.');
+          return;
+        }
+        const clean = raw.filter(s => s && typeof s === 'object').map((s, i) => ({
+          id: Number(s.id) || Date.now() + i,
+          name: String(s.name || 'Unknown'),
+          phone: String(s.phone || ''),
+          items: String(s.items || ''),
+          total: Number(s.total) || 0,
+          paid: Number(s.paid) || 0,
+          due: Number(s.due) || 0,
+          status: ['paid', 'half', 'credit'].includes(s.status) ? s.status : 'credit',
+          date: String(s.date || '')
+        }));
+        if (!clean.length) return alert('No sales found in that file.');
+        if (!confirm('Replace your ' + sales.length + ' sale(s) with ' + clean.length + ' imported sale(s)?')) return;
+        sales = clean;
+        saveSales();
+        alert('Imported ' + clean.length + ' sale(s).');
+      };
+      reader.onerror = () => { input.value = ''; alert('Could not read the file.'); };
+      reader.readAsText(file);
+    }
       const s = sales.find(x => x.id === id);
       if (!s) return;
       const text = getSlipText(s);

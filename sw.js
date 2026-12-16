@@ -1,4 +1,4 @@
-const CACHE_NAME = 'shop-pwa-v13';
+const CACHE_NAME = 'shop-pwa-v14';
 
 self.addEventListener('install', e => {
   self.skipWaiting();
