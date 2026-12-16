@@ -104,6 +104,7 @@
     .modal-content button { width: 100%; padding: 12px; margin-top: 8px; border: none; border-radius: 10px; font-weight: 600; cursor: pointer; }
     .num-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #333; }
     .settings-link { position: absolute; top: 16px; right: 16px; font-size: 1.3rem; cursor: pointer; }
+  </style>
 </head>
 <body>
   <header>
@@ -133,6 +134,7 @@
       <button onclick="closeSettings()" style="background:#333;color:#fff;margin-top:8px;">Close</button>
     </div>
   </div>
+  <nav class="bottom-nav">
     <a href="index.html" class="active"><span class="icon">🏠</span>Shop</a>
     <a href="admin.html" id="adminLink" style="display:none;"><span class="icon">⚙️</span>Admin</a>
   </nav>
@@ -149,7 +151,7 @@
         tapCount = 0;
       }
     });
-    let contacts = JSON.parse(localStorage.getItem('shop_contacts') || '[]');
+    const SHEET_CSV_URL = 'https://docs.google.com/spreadsheets/d/1SyMNzDu41pNef-avAGEFCXz5YA_r96VB0u2L3GhHmSw/gviz/tq?tqx=out:csv&sheet=Products';
 
     function openSettings() {
       renderNumbers();
