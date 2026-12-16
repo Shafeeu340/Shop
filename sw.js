@@ -1,4 +1,14 @@
-const CACHE_NAME = 'shop-pwa-v11';
+const CACHE_NAME = 'shop-pwa-v12';
+
+self.addEventListener('install', e => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(['./', './index.html', './admin.html', './manifest.json'])));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k)))));
+  self.clients.claim();
+});
 const urlsToCache = [
   './',
   './index.html',
