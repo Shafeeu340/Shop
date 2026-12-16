@@ -161,36 +161,42 @@
     function showPanel() { document.getElementById('login').classList.add('hidden'); document.getElementById('panel').classList.remove('hidden'); loadAll(); }
     function showLogin() { document.getElementById('login').classList.remove('hidden'); document.getElementById('panel').classList.add('hidden'); }
 
+    function doLogin() {
+      document.getElementById('loginMsg').innerHTML = '<div style="color:#aaa;">Button clicked</div>';
+      login();
+    }
     async function login() {
       const p = document.getElementById('password').value.trim();
       const msg = document.getElementById('loginMsg');
-      const btn = document.querySelector('#login button');
       if (!p) { msg.innerHTML = '<div style="color:#ef5350;">Enter password</div>'; return; }
-      if (btn) btn.disabled = true;
       msg.innerHTML = '<div style="color:#aaa;">Checking...</div>';
+
       try {
-        const r = await fetch(URL, {
+        const response = await fetch(URL, {
           method: 'POST',
-          redirect: 'follow',
-          body: JSON.stringify({action:'auth', password:p})
+          mode: 'cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'auth', password: p })
         });
-        const text = await r.text();
-        let d;
-        try { d = JSON.parse(text); } catch { 
-          msg.innerHTML = '<div style="color:#ef5350;">Script returned invalid data</div>'; 
-          return; 
+
+        const text = await response.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          msg.innerHTML = '<div style="color:#ef5350;">Cannot read response from script</div>';
+          return;
         }
-        if (d.status === 'success') {
+
+        if (data.status === 'success') {
           pass = p;
           sessionStorage.setItem('adminPass', p);
           showPanel();
         } else {
           msg.innerHTML = '<div style="color:#ef5350;">Wrong password</div>';
         }
-      } catch(e) {
-        msg.innerHTML = '<div style="color:#ef5350;">Connection failed</div>';
-      } finally {
-        if (btn) btn.disabled = false;
+      } catch (err) {
+        msg.innerHTML = '<div style="color:#ef5350;">Connection error. Try again.</div>';
       }
     }
     function logout() { sessionStorage.removeItem('adminPass'); pass=''; showLogin(); }
