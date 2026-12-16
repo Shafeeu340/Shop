@@ -44,7 +44,7 @@
       <input type="password" id="password" placeholder="Password">
       <button id="loginBtn">Login</button>
       <div id="loginMsg"></div>
-      <div style="font-size:0.7rem;color:#666;margin-top:6px;">v15</div>
+      <div style="font-size:0.7rem;color:#666;margin-top:6px;">v17</div>
     </div>
     <div id="panel" class="hidden">
       <div class="tabs">
@@ -84,7 +84,8 @@
         </div>
         <div class="card">
           <div style="display:flex;gap:8px;margin-bottom:10px;">
-            <button onclick="exportSales()" class="secondary" style="flex:1;">Export</button>
+            <button onclick="exportSales()" class="secondary" style="flex:1;">Export Backup</button>
+            <button onclick="exportSalesReport()" class="secondary" style="flex:1;">Report</button>
             <button onclick="document.getElementById('importFile').click()" class="secondary" style="flex:1;">Import</button>
             <input type="file" id="importFile" accept=".json" style="display:none" onchange="importSales(this)">
           </div>
@@ -516,7 +517,52 @@
     function downloadSlip(id) {
       const s = sales.find(x => x.id === id);
       if (!s) return;
-      downloadBlob('slip-' + safeName(s.name) + '.txt', getSlipText(s), 'text/plain;charset=utf-8');
+      const canvas = document.createElement('canvas');
+      canvas.width = 600;
+      canvas.height = 800;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#0b0f19';
+      ctx.fillRect(0, 0, 600, 800);
+      ctx.fillStyle = '#1e88e5';
+      ctx.fillRect(0, 0, 600, 80);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText('Payment Slip', 30, 50);
+      ctx.font = '18px sans-serif';
+      let y = 120;
+      const status = s.status === 'paid' ? 'Payment Received' : s.status === 'half' ? 'Half Payment Received' : 'Waiting for Payment';
+      const lines = [
+        'Customer: ' + s.name,
+        'Phone: ' + (s.phone || '-'),
+        'Date: ' + s.date,
+        '',
+        'Items: ' + s.items,
+        '',
+        'Total: ' + s.total.toFixed(0) + ' MVR',
+        'Paid: ' + s.paid.toFixed(0) + ' MVR',
+        'Balance: ' + s.due.toFixed(0) + ' MVR',
+        'Status: ' + status
+      ];
+      lines.forEach(line => {
+        ctx.fillText(line, 30, y);
+        y += 36;
+      });
+      const custom = (document.getElementById('customSlipText')?.value || '').trim();
+      if (custom) {
+        y += 20;
+        ctx.font = '16px sans-serif';
+        custom.split('\n').forEach(l => { ctx.fillText(l, 30, y); y += 28; });
+      }
+      ctx.font = '16px sans-serif';
+      ctx.fillText('Thank you.', 30, y + 40);
+      canvas.toBlob(blob => {
+        const a = document.createElement('a');
+        a.href = window.URL.createObjectURL(blob);
+        a.download = 'slip-' + safeName(s.name) + '.png';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { document.body.removeChild(a); window.URL.revokeObjectURL(a.href); }, 2000);
+      });
     }
     function exportSales() {
       if (!sales.length) return alert('No sales to export');
@@ -592,47 +638,7 @@
       sales = sales.filter(s=>s.id!==id);
       saveSales();
     }
-    function exportSales() {
-      if (!sales.length) return alert('No sales to export');
-      let text = 'SALES REPORT\n';
-      text += 'Generated: ' + new Date().toLocaleString() + '\n';
-      text += '================================\n\n';
-      sales.forEach((s, i) => {
-        const status = s.status === 'paid' ? 'Payment Received' : s.status === 'half' ? 'Half Payment Received' : 'Waiting for Payment';
-        text += (i+1) + '. ' + s.name + '\n';
-        text += '   Phone: ' + (s.phone || '-') + '\n';
-        text += '   Date: ' + s.date + '\n';
-        text += '   Items: ' + s.items + '\n';
-        text += '   Total: ' + s.total.toFixed(0) + ' MVR\n';
-        text += '   Paid: ' + s.paid.toFixed(0) + ' MVR\n';
-        text += '   Balance: ' + s.due.toFixed(0) + ' MVR\n';
-        text += '   Status: ' + status + '\n\n';
-      });
-      const blob = new Blob([text], {type: 'text/plain'});
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'sales-report-' + new Date().toISOString().slice(0,10) + '.txt';
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(a.href); }, 100);
-    }
-    function importSales(input) {
-      const file = input.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = e => {
-        try {
-          const data = JSON.parse(e.target.result);
-          if (!Array.isArray(data)) throw 0;
-          if (confirm('Replace all sales with imported file?')) { sales = data; saveSales(); }
-        } catch {
-          alert('Import supports the original JSON backup. Text export is for reading and sharing only.');
-        }
-        input.value = '';
-      };
-      reader.readAsText(file);
-    }
-
+    
     function renderCustomers() {
       const q = (document.getElementById('custSearch')?.value||'').toLowerCase();
       const map = {};
