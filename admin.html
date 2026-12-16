@@ -164,16 +164,22 @@
     async function login() {
       const p = document.getElementById('password').value.trim();
       const msg = document.getElementById('loginMsg');
+      const btn = document.querySelector('#login button');
       if (!p) { msg.innerHTML = '<div style="color:#ef5350;">Enter password</div>'; return; }
+      if (btn) btn.disabled = true;
       msg.innerHTML = '<div style="color:#aaa;">Checking...</div>';
       try {
         const r = await fetch(URL, {
           method: 'POST',
+          redirect: 'follow',
           body: JSON.stringify({action:'auth', password:p})
         });
         const text = await r.text();
         let d;
-        try { d = JSON.parse(text); } catch { msg.innerHTML = '<div style="color:#ef5350;">Bad response from script</div>'; return; }
+        try { d = JSON.parse(text); } catch { 
+          msg.innerHTML = '<div style="color:#ef5350;">Script returned invalid data</div>'; 
+          return; 
+        }
         if (d.status === 'success') {
           pass = p;
           sessionStorage.setItem('adminPass', p);
@@ -182,7 +188,9 @@
           msg.innerHTML = '<div style="color:#ef5350;">Wrong password</div>';
         }
       } catch(e) {
-        msg.innerHTML = '<div style="color:#ef5350;">Connection failed. Check internet or script URL.</div>';
+        msg.innerHTML = '<div style="color:#ef5350;">Connection failed</div>';
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
     function logout() { sessionStorage.removeItem('adminPass'); pass=''; showLogin(); }
